@@ -216,10 +216,9 @@ pub fn build(
     let mut output_sum = 0;
     for o in outputs {
         output_sum = add_amount(output_sum, o.amount)?;
-        let program = address::decode(&o.address, network)?;
         wire_outputs.push(WireOutput {
             amount: o.amount,
-            script: address::script_pubkey(&program),
+            script: address::recipient_script(&o.address, network)?,
         });
     }
     let fee = input_sum
@@ -307,8 +306,8 @@ pub fn verify(raw: &[u8], pk: &[u8], network: &str, inputs: &[Input]) -> Result<
         let amount = r.u64()?;
         output_sum = add_amount(output_sum, amount)?;
         let script = r.vector(34)?;
-        if script.len() != 34 || script[..2] != [0x52, 0x20] {
-            return Err("only 32-byte witness-v2 output scripts are supported".into());
+        if !address::supported_recipient_script(script) {
+            return Err("unsupported recipient output script".into());
         }
         outputs.push(WireOutput {
             amount,
@@ -411,6 +410,50 @@ impl<'a> Reader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn v2_input_can_pay_and_verify_standard_witness_outputs() {
+        use bech32::{ToBase32, Variant};
+        let key = crate::crypto::keypair(&[9; 32]).unwrap();
+        let input = Input {
+            txid: "12".repeat(32),
+            vout: 0,
+            amount: 10_000,
+            sequence: u32::MAX,
+        };
+        for (version, length, variant, opcode) in [
+            (0, 20, Variant::Bech32, 0),
+            (0, 32, Variant::Bech32, 0),
+            (1, 32, Variant::Bech32m, 0x51),
+        ] {
+            let program = vec![7; length];
+            let mut words = vec![bech32::u5::try_from_u8(version).unwrap()];
+            words.extend(program.to_base32());
+            let to = bech32::encode(address::hrp("regtest").unwrap(), words, variant).unwrap();
+            let result = build(
+                &key.public_key,
+                Some(&key.secret_key),
+                "regtest",
+                std::slice::from_ref(&input),
+                &[Output {
+                    address: to,
+                    amount: 9_000,
+                }],
+            )
+            .unwrap();
+            let raw = hex::decode(result.raw_hex).unwrap();
+            let mut script = vec![opcode, length as u8];
+            script.extend_from_slice(&program);
+            assert!(raw.windows(script.len()).any(|chunk| chunk == script));
+            assert!(verify(
+                &raw,
+                &key.public_key,
+                "regtest",
+                std::slice::from_ref(&input)
+            )
+            .unwrap());
+        }
+    }
+
     #[test]
     fn compact_size_boundaries_and_nonminimal_encodings() {
         for value in [

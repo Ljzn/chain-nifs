@@ -110,7 +110,8 @@ pub fn derive(pk: &[u8], network: &str) -> Result<Address, String> {
 
 /// Return the 32-byte witness program (not the scriptPubKey).
 /// Accept only canonical lowercase witness-v2 Bech32m for the selected network.
-pub fn decode(address: &str, network: &str) -> Result<Vec<u8>, String> {
+#[cfg(test)]
+fn decode(address: &str, network: &str) -> Result<Vec<u8>, String> {
     let prefix = hrp(network)?;
     if address.len() > 90 || !address.is_ascii() || address.bytes().any(|b| b.is_ascii_uppercase())
     {
@@ -132,6 +133,37 @@ pub fn decode(address: &str, network: &str) -> Result<Vec<u8>, String> {
         return Err("noncanonical address".into());
     }
     Ok(program)
+}
+
+pub(crate) fn recipient_script(address: &str, network: &str) -> Result<Vec<u8>, String> {
+    let prefix = hrp(network)?;
+    if address.len() > 90 || !address.is_ascii() || address.bytes().any(|b| b.is_ascii_uppercase())
+    {
+        return Err("address must be canonical lowercase Bech32 or Bech32m".into());
+    }
+    let (got_prefix, words, variant) = bech32::decode(address).map_err(|e| e.to_string())?;
+    if got_prefix != prefix {
+        return Err("recipient network mismatch".into());
+    }
+    let (version, rest) = words.split_first().ok_or("missing witness version")?;
+    let program = Vec::<u8>::from_base32(rest).map_err(|e| e.to_string())?;
+    let opcode = match (version.to_u8(), variant, program.len()) {
+        (0, Variant::Bech32, 20 | 32) => 0,
+        (1, Variant::Bech32m, 32) => 0x51,
+        (2, Variant::Bech32m, 32) => 0x52,
+        _ => return Err("unsupported recipient witness program".into()),
+    };
+    if bech32::encode(prefix, words, variant).map_err(|e| e.to_string())? != address {
+        return Err("noncanonical address".into());
+    }
+    let mut script = vec![opcode, program.len() as u8];
+    script.extend_from_slice(&program);
+    Ok(script)
+}
+
+pub(crate) fn supported_recipient_script(script: &[u8]) -> bool {
+    matches!(script, [0, 20, rest @ ..] if rest.len() == 20)
+        || matches!(script, [0 | 0x51 | 0x52, 32, rest @ ..] if rest.len() == 32)
 }
 
 #[cfg(test)]
