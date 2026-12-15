@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+history-verifier = { path = "history", optional = true }
 anyhow = "1"
 critical-section = { version = "1", features = ["std"] }
 futures = "0.3"

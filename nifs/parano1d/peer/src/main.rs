@@ -1,4 +1,5 @@
 //! Profile, body retrieval and explicit direct relay. Peer responses are not trust anchors.
+mod consensus;
 use anyhow::{bail, ensure, Context, Result};
 use futures::StreamExt;
 use libp2p::{
@@ -74,7 +75,8 @@ async fn main() -> Result<()> {
     }
     let relay = command == "relay";
     let state = command == "state";
-    let addr = if relay || state {
+    let consensus = command == "consensus";
+    let addr = if relay || state || consensus {
         args.next().context("missing peer")?
     } else {
         command
@@ -102,13 +104,18 @@ async fn main() -> Result<()> {
     } else {
         None
     };
+    let mut candidate = None;
     let mut sent = None;
     let height = args
         .next()
         .map(|s| s.parse::<u64>())
         .transpose()?
         .unwrap_or(0);
-    let archive = args.next().map(std::path::PathBuf::from);
+    let archive = if consensus {
+        None
+    } else {
+        args.next().map(std::path::PathBuf::from)
+    };
     let required_hash = args
         .next()
         .map(|s| {
@@ -117,6 +124,12 @@ async fn main() -> Result<()> {
             Ok::<_, anyhow::Error>(hash)
         })
         .transpose()?;
+    if consensus {
+        ensure!(
+            height >= 144 && required_hash.is_some() && expected.is_some(),
+            "expected height and base hash"
+        );
+    }
     let mut generation = [0; 32];
     if let Some(digest) = args.next() {
         ensure!(
@@ -196,7 +209,8 @@ async fn main() -> Result<()> {
                         sent=Some((peer,token));
                         continue;
                     }
-                    let token=swarm.behaviour_mut().headers.send_request(&peer,GetHeadersRequest{start_height:height,count:2,include_inventory:true});
+                    let (start_height,count)=if consensus {(height-144,2048)}else{(height,2)};
+                    let token=swarm.behaviour_mut().headers.send_request(&peer,GetHeadersRequest{start_height,count,include_inventory:true});
                     leased=Some((peer,token));
                 }
                 SwarmEvent::Behaviour(ReaderEvent::Profile(rr::Event::Message{message:rr::Message::Request{channel,request,..},..})) if expected.is_some() && request.expected_profile_id==profile.profile_id => {
@@ -286,6 +300,19 @@ async fn main() -> Result<()> {
                         println!("{}",json!({"unverified_snapshot_height":boundary.height}));
                     }
                     let records=response.records;
+                    if consensus {
+                        let tip=records.last().context("missing candidate headers")?;
+                        let terminal=tip.terminal.context("missing tip terminal")?;
+                        let headers:Vec<_>=records.iter().map(|r|r.header).collect();
+                        let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
+                        let checked=consensus::check(&headers,height,required_hash.context("missing anchor")?,now)?;
+                        ensure!(terminal.claim.height==checked.tip.height && terminal.claim.semantic_header_id==noid_chain::block_header::semantic_header_id(&checked.tip),"terminal identity");
+                        let id=ObjectId::Terminal(terminal);
+                        let token=swarm.behaviour_mut().objects.send_request(&peer,GetObjectsRequest{objects:vec![id]});
+                        pending=Some((peer,token,id,checked.tip));
+                        candidate=Some(checked);
+                        continue;
+                    }
                     ensure!(!records.is_empty() && records.len()<=2 && records[0].header.height==height,"unexpected range");
                     for pair in records.windows(2){ensure!(pair[0].header.height.checked_add(1)==Some(pair[1].header.height) && pair[1].header.prev_block_hash==block_id(&pair[0].header),"header discontinuity");}
                     if required_hash.is_none(){for record in &records {println!("{}",json!({"height":record.header.height,"hash":hex::encode(block_id(&record.header)),"body":record.body.is_some(),"terminal":record.terminal.is_some(),"canonical_verified":false}));}}
@@ -303,6 +330,10 @@ async fn main() -> Result<()> {
                     let payload=&response.objects[0];
                     let bytes=payload.bytes.as_deref().context("body unavailable")?;
                     ensure!(payload.object==id && id.matches_bytes(bytes),"body digest mismatch");
+                    if let Some(checked)=candidate.take(){
+                        println!("{}",checked.verify(bytes.to_vec())?);
+                        return Ok(())
+                    }
                     let decoded=noid_chain::block::payload::BlockBodyPayload::decode(bytes).map_err(|e|anyhow::anyhow!("body decode: {e:?}"))?;
                     let block=decoded.block();
                     ensure!(block.header==header,"header mismatch");

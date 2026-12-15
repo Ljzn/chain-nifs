@@ -16,6 +16,17 @@ The first command prints an **untrusted** profile observation. Supply an indepen
 
 These commands do not establish canonical chain membership or verify a recursive HistoryStep proof. The archive is content addressed and may hold forks. A separate, authenticated finalized block ID is required for wallet use.
 
+## Consensus verification
+
+Use Rust 1.96 and the pinned upstream submodule. Verify the three HistoryStep archives (v1, v2, v21) against the [v2.1.0 release](https://github.com/proof-native/parano1d/releases/tag/v2.1.0) checksums. Extract them under a common parent. From this peer directory run
+
+    sh history/build.sh /path/to/extracted-packs build --locked --release
+    target/release/parano1d-peer consensus PEER_MULTIADDR BANK_DIGEST BASE_HEIGHT BASE_HASH
+
+The build uses published matrix manifests, pinned bank digests and upstream retirement keys and origin. The ordinary build cannot return a verified candidate. The 144 preceding headers supply consensus context and must link to the trusted base. The verifier checks subsequent headers and the recursive terminal at the supplied tip. Compare `suffix_work` (big-endian hex) only for matching base height and hash. The returned height excludes the last 18 blocks. A valid proof alone cannot establish that the peer disclosed the best tip.
+
+The offline fixture contains 164 canonical wire headers from mainnet heights 398028 through 398191. Tests pin height 398172 and mutate the target, nonce and ancestry.
+
 Add an expected block hash after ARCHIVE_DIR to require that block and return one JSON payment projection. A missing object fails the call.
 
     parano1d-peer state PEER_MULTIADDR BANK_DIGEST
