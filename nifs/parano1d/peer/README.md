@@ -1,5 +1,7 @@
 # Parano1d peer diagnostic
 
+**Development only.** This standalone executable is not linked into the wallet. Its libp2p dependency tree has unresolved RustSec findings in Hickory, Dalek and GossipSub. Do not deploy it with the wallet. Before running the diagnostic, review `cargo audit --file nifs/parano1d/peer/Cargo.lock` from the repository root. The wallet audit covers the signing and verification libraries separately.
+
 Build with Rust 1.96 after initializing the pinned upstream submodule from the repository root.
 
     git submodule update --init nifs/parano1d/vendor/parano1d
