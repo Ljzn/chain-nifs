@@ -7,7 +7,6 @@ publish=false
 crate-type=["cdylib"]
 [dependencies]
 noid_chain={path="../vendor/parano1d/noid_chain"}
-history-verifier={path="../peer/history",optional=true}
 critical-section={version="1",features=["std"]}
 rustler="=0.37.2"
 hex="0.4"
@@ -15,3 +14,9 @@ serde_json="1"
 anyhow="1"
 zstd="0.13"
 blake3="1"
+
+[profile.release]
+strip = "symbols"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("history-verifier"))'] }

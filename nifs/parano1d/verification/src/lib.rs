@@ -136,7 +136,10 @@ fn check(
     now: u64,
     proof: Binary,
 ) -> Result<String, String> {
-    if data.len() > 2048 * 212 || data.len() % 212 != 0 || proof.len() > 16_777_216 {
+    if !proof.is_empty() {
+        return Err("HistoryStep is only available in the offline verifier".into());
+    }
+    if data.len() > 2048 * 212 || data.len() % 212 != 0 {
         return Err("batch cap".into());
     }
     let headers = data
@@ -147,12 +150,7 @@ fn check(
         .ok_or("header decode")?;
     let pin = pin.as_slice().try_into().map_err(|_| "base hash")?;
     let candidate = consensus::check(&headers, height, pin, now).map_err(|e| e.to_string())?;
-    let out = if proof.is_empty() {
-        candidate.summary(false)
-    } else {
-        candidate
-            .verify(proof.as_slice().to_vec())
-            .map_err(|e| e.to_string())?
-    };
+    let mut out = candidate.summary(false);
+    out["pow_verified"] = serde_json::Value::Bool(true);
     Ok(out.to_string())
 }

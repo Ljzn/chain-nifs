@@ -22,6 +22,9 @@ defmodule ChainNifsSmoke do
     {:ok, verified} = Parano1dNif.verify_transaction(signed.raw_transaction)
     true = verified.txid == signed.txid
     IO.puts("Parano1d: real proof and verification passed")
+    {:ok, digest} = Parano1dNif.Verifier.checksum(<<>>)
+    true = digest == "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+    {:error, _} = Parano1dNif.Verifier.unpack(<<>>, 2049)
 
     digest = :crypto.hash(:sha256, "precompiled runtime smoke")
     {:ok, pk} = TensorCashNif.public_key(secret)

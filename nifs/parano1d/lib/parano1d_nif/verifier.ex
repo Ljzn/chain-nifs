@@ -1,8 +1,20 @@
 defmodule Parano1dNif.Verifier do
   @moduledoc "Bounded, network-free verification functions."
+  @precompiled System.get_env("CHAIN_NIFS_MODE") == "precompiled"
   @on_load :load
   def load do
-    path = :filename.join(:code.priv_dir(:parano1d_nif), ~c"native/libparano1d_verify")
+    base =
+      if @precompiled do
+        Parano1dNif.Precompiled.load_data()
+        "precompiled/#{Parano1dNif.Precompiled.host_target!()}"
+      else
+        "native"
+      end
+
+    path =
+      Application.app_dir(:parano1d_nif, "priv/#{base}/libparano1d_verify")
+      |> String.to_charlist()
+
     :erlang.load_nif(path, 0)
   end
 
