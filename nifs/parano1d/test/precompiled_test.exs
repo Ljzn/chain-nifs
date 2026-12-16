@@ -16,17 +16,27 @@ defmodule Parano1dNif.PrecompiledTest do
     artifact = Path.join(base, "parano1d_nif.so")
     manifest_path = Path.join(base, "manifest.json")
     File.write!(artifact, bytes)
+    verifier = Path.join(base, "libparano1d_verify.so")
+    File.write!(verifier, "verifier")
 
     manifest = %{
       "schema_version" => 1,
       "project" => "parano1d_nif",
       "target" => @target,
       "otp_major" => 27,
+      "verifier_sha256" => :crypto.hash(:sha256, "verifier") |> Base.encode16(case: :lower),
       "sha256" => :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
     }
 
     File.write!(manifest_path, Jason.encode!(manifest))
-    %{root: root, artifact: artifact, manifest: manifest, manifest_path: manifest_path}
+
+    %{
+      root: root,
+      artifact: artifact,
+      verifier: verifier,
+      manifest: manifest,
+      manifest_path: manifest_path
+    }
   end
 
   test "source is the default and invalid modes fail explicitly" do
@@ -46,7 +56,15 @@ defmodule Parano1dNif.PrecompiledTest do
 
   test "matching artifact and manifest register both external resources", ctx do
     assert Precompiled.verify!(ctx.root, @target, @target, "27") ==
-             [ctx.manifest_path, ctx.artifact]
+             [ctx.manifest_path, ctx.artifact, ctx.verifier]
+  end
+
+  test "a modified verifier is rejected", ctx do
+    File.write!(ctx.verifier, "changed")
+
+    assert_raise ArgumentError, ~r/SHA-256 mismatch/, fn ->
+      Precompiled.verify!(ctx.root, @target, @target, "27")
+    end
   end
 
   test "a modified binary fails SHA-256 validation", ctx do

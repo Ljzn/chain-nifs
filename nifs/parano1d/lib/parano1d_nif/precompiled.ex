@@ -103,7 +103,10 @@ defmodule Parano1dNif.Precompiled do
     if Map.get(manifest, "sha256") != actual_sha,
       do: fail!("SHA-256 mismatch for #{artifact_path}")
 
-    [manifest_path, artifact_path]
+    verifier = Path.join(base, "libparano1d_verify.so")
+    digest = :crypto.hash(:sha256, read!(verifier)) |> Base.encode16(case: :lower)
+    if manifest["verifier_sha256"] != digest, do: fail!("SHA-256 mismatch for #{verifier}")
+    [manifest_path, artifact_path, verifier]
   end
 
   defp read!(path) do

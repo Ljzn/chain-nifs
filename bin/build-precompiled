@@ -37,6 +37,10 @@ for platform in $platforms; do
     test -s "$source/manifest.json"
     mkdir -p "$destination"
     cp "$source/$app.so" "$source/manifest.json" "$destination/"
+    if [ "$project" = parano1d ]; then
+      test -s "$source/libparano1d_verify.so"
+      cp "$source/libparano1d_verify.so" "$destination/"
+    fi
   done
   printf 'Exported %s binaries and manifests\n' "$target"
 done
