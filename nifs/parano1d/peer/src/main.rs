@@ -116,8 +116,10 @@ async fn main() -> Result<()> {
     } else {
         args.next().map(std::path::PathBuf::from)
     };
-    let required_hash = args
-        .next()
+    let hash_arg = args.next();
+    let bootstrap = consensus && hash_arg.as_deref() == Some("bootstrap");
+    let required_hash = hash_arg
+        .filter(|_| !bootstrap)
         .map(|s| {
             let mut hash = [0; 32];
             hex::decode_to_slice(s, &mut hash)?;
@@ -126,7 +128,7 @@ async fn main() -> Result<()> {
         .transpose()?;
     if consensus {
         ensure!(
-            height >= 144 && required_hash.is_some() && expected.is_some(),
+            height >= 144 && (bootstrap || required_hash.is_some()) && expected.is_some(),
             "expected height and base hash"
         );
     }
@@ -296,7 +298,7 @@ async fn main() -> Result<()> {
                     }
                     ensure!(leased==Some((peer,request_id)),"unrequested headers");
                     ensure!(response.status==DataResponseStatus::Ready,"peer busy");
-                    if let Some(boundary)=response.snapshot_boundary.filter(|_|required_hash.is_none()) {
+                    if let Some(boundary)=response.snapshot_boundary.filter(|_|!consensus && required_hash.is_none()) {
                         println!("{}",json!({"unverified_snapshot_height":boundary.height}));
                     }
                     let records=response.records;
@@ -305,7 +307,8 @@ async fn main() -> Result<()> {
                         let terminal=tip.terminal.context("missing tip terminal")?;
                         let headers:Vec<_>=records.iter().map(|r|r.header).collect();
                         let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
-                        let checked=consensus::check(&headers,height,required_hash.context("missing anchor")?,now)?;
+                        let anchor=if bootstrap { block_id(headers.get(144).context("short bootstrap history")?) } else { required_hash.context("missing anchor")? };
+                        let checked=consensus::check(&headers,height,anchor,now)?;
                         ensure!(terminal.claim.height==checked.tip.height && terminal.claim.semantic_header_id==noid_chain::block_header::semantic_header_id(&checked.tip),"terminal identity");
                         let id=ObjectId::Terminal(terminal);
                         let token=swarm.behaviour_mut().objects.send_request(&peer,GetObjectsRequest{objects:vec![id]});

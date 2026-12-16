@@ -20,6 +20,8 @@ pub struct Candidate {
     base: BlockHeader,
     finalized: BlockHeader,
     batch: BlockHeader,
+    branch: Vec<String>,
+    recent_work: [u8; 32],
     work: [u8; 32],
 }
 
@@ -36,10 +38,11 @@ pub fn check(headers: &[BlockHeader], height: u64, pin: [u8; 32], now: u64) -> R
     );
     let tip = *headers.last().unwrap();
     ensure!(
-        tip.height > height && tip.height - height > CONSENSUS_FINALITY_DEPTH,
+        tip.height > height && tip.height - height >= CONSENSUS_FINALITY_DEPTH,
         "not enough successors"
     );
     let mut work = [0; 32];
+    let mut recent_work = [0; 32];
     for pair in headers.windows(2) {
         let [parent, child] = pair else {
             unreachable!()
@@ -74,6 +77,9 @@ pub fn check(headers: &[BlockHeader], height: u64, pin: [u8; 32], now: u64) -> R
         )
         .map_err(|e| anyhow::anyhow!("header {}: {e:?}", child.height))?;
         work = add_work(&work, &block_work(&child.difficulty_target));
+        if child.height > tip.height - CONSENSUS_FINALITY_DEPTH {
+            recent_work = add_work(&recent_work, &block_work(&child.difficulty_target));
+        }
     }
     let epoch = *at(tx_epoch_anchor_height_for_child(tip.height))?;
     let finalized = *at(tip.height - CONSENSUS_FINALITY_DEPTH)?;
@@ -83,21 +89,33 @@ pub fn check(headers: &[BlockHeader], height: u64, pin: [u8; 32], now: u64) -> R
         base,
         finalized,
         batch: *at(finalized.height.min(height.saturating_add(42)))?,
+        branch: headers
+            .iter()
+            .filter(|h| h.height >= height)
+            .map(|h| hex::encode(block_id(h)))
+            .collect(),
+        recent_work,
         work,
     })
 }
 impl Candidate {
     pub fn verify(self, bytes: Vec<u8>) -> Result<serde_json::Value> {
         verify(self.tip, self.epoch, bytes)?;
+        Ok(self.summary(true))
+    }
+    pub fn summary(&self, verified: bool) -> serde_json::Value {
         let mut work = self.work;
         work.reverse();
-        Ok(json!({
+        let mut recent = self.recent_work;
+        recent.reverse();
+        json!({
             "base_height": self.base.height, "base_hash": hex::encode(block_id(&self.base)),
             "tip_height": self.tip.height, "tip_hash": hex::encode(block_id(&self.tip)),
             "height": self.finalized.height, "hash": hex::encode(block_id(&self.finalized)),
             "batch_height": self.batch.height, "batch_hash": hex::encode(block_id(&self.batch)),
-            "suffix_work": hex::encode(work), "history_verified": true
-        }))
+            "branch": self.branch, "recent_work":hex::encode(recent),
+            "suffix_work": hex::encode(work), "history_verified": verified
+        })
     }
 }
 #[cfg(feature = "history-verifier")]
@@ -128,7 +146,14 @@ mod tests {
             hex::encode(pin),
             "05a4aadbd3f1214bc465278ed1610b3da862ac8bd8031e9970f6f47e9f0b1e52"
         );
-        assert!(check(&headers[..163], BASE, pin, NOW).is_err());
+        assert!(check(&headers[..162], BASE, pin, NOW).is_err());
+        assert_eq!(
+            check(&headers[..163], BASE, pin, NOW)
+                .unwrap()
+                .finalized
+                .height,
+            BASE
+        );
         let c = check(&headers, BASE, pin, NOW).unwrap();
         assert_eq!(c.finalized.height, BASE + 1);
         assert_eq!(

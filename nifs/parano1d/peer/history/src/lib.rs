@@ -5,7 +5,8 @@ use std::sync::Arc;
 #[path = "../../../vendor/parano1d/noid_node/src/embedded_history_step_pack.rs"]
 mod pack;
 
-pub fn verify(tip: BlockHeader, epoch: BlockHeader, bytes: Vec<u8>) -> Result<(), String> {
+struct Runtime { verifier: HistoryProtocolRuntime, _dir: tempfile::TempDir }
+fn init() -> Result<Runtime,String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let pack = pack::embedded_history_step_pack().ok_or("missing legacy metadata")?;
     let metadata = noid_miner::decode_history_step_runtime_metadata_pinned(
@@ -35,7 +36,14 @@ pub fn verify(tip: BlockHeader, epoch: BlockHeader, bytes: Vec<u8>) -> Result<()
     runtime.install_embedded_origin_bytes(
         pack::embedded_retirement_origin().ok_or("missing fork origin")?,
     )?;
+    Ok(Runtime{verifier:runtime,_dir:dir})
+}
+pub fn verify(tip: BlockHeader, epoch: BlockHeader, bytes: Vec<u8>) -> Result<(), String> {
+    static RUNTIME:std::sync::OnceLock<Result<Runtime,String>>=std::sync::OnceLock::new();
+    static GATE:std::sync::Mutex<()>=std::sync::Mutex::new(());
+    let _guard=GATE.try_lock().map_err(|_|"busy")?;
     noid_chain::storage::verify_history_step_terminal_candidate(tip, epoch, bytes, |claim| {
+        let runtime=&RUNTIME.get_or_init(init).as_ref().map_err(Clone::clone)?.verifier;
         runtime.verify_terminal(
             claim.terminal_bytes,
             &claim.header,

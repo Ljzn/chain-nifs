@@ -25,6 +25,8 @@ Use Rust 1.96 and the pinned upstream submodule. Verify the three HistoryStep ar
 
 The build uses published matrix manifests, pinned bank digests and upstream retirement keys and origin. The ordinary build cannot return a verified candidate. The 144 preceding headers supply consensus context and must link to the trusted base. The verifier checks subsequent headers and the recursive terminal at the supplied tip. Compare `suffix_work` (big-endian hex) only for matching base height and hash. The returned height excludes the last 18 blocks. A valid proof alone cannot establish that the peer disclosed the best tip.
 
+For the first scan only, pass `bootstrap` in place of `BASE_HASH`. The base hash is then taken from the history covered by the verified terminal. Compare two independently fetched proofs with the same base. Persist the finalized block hash and use that explicit hash on later calls. `branch` includes the base through the verified tip. `recent_work` covers the last 18 blocks and lets the wallet compare alternate branches against its previous tip.
+
 The offline fixture contains 164 canonical wire headers from mainnet heights 398028 through 398191. Tests pin height 398172 and mutate the target, nonce and ancestry.
 
 Add an expected block hash after ARCHIVE_DIR to require that block and return one JSON payment projection. A missing object fails the call.
