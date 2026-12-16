@@ -95,12 +95,12 @@
     },
     {
       "copy": "interop/official-rust/Cargo.toml",
-      "sha256": "593406a50c03a7e0775ccffd03039059005519b480bc7d51022a8d6d53f69489",
+      "sha256": "65da4393d264cb05d08a60a5ca61c7fbf0b196102bb5ea494227d9f176cb638d",
       "kind": "license-or-generated-artifact"
     },
     {
       "copy": "interop/official-rust/Cargo.lock",
-      "sha256": "60c37dc2d19ca5cb84fd34a8af060e45a2ad8b70a99e920d59e994f9d0141749",
+      "sha256": "7c06b5ec25ce6c9551a6439c503ea1f79127d46b31656276ec36ec49cf4705d2",
       "kind": "license-or-generated-artifact"
     },
     {

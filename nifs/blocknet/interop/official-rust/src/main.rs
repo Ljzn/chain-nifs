@@ -1,4 +1,8 @@
 // Wrapper and wire parser are independently authored; upstream/* are exact copies.
+// Preserve upstream rand::thread_rng() calls with rand 0.10’s renamed API.
+extern crate self as rand;
+pub use rand10::{random, rng as thread_rng};
+
 #[path = "upstream/commitment.rs"]
 mod commitment;
 #[path = "upstream/keys.rs"]
