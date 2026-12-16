@@ -39,12 +39,20 @@ for project in $projects; do
         mkdir -p "$output"
         status=0
         "$CARGO_AUDIT_BIN" --version > "$output/cargo-audit-version.txt"
+        set --
         if [ -n "${ADVISORY_DB:-}" ]; then
           git -C "$ADVISORY_DB" log -1 --format="%H %cI" > "$output/advisory-db-revision.txt" || status=1
-          "$CARGO_AUDIT_BIN" audit --file native/parano1d_nif/Cargo.lock --db "$ADVISORY_DB" --no-fetch --json > "$output/cargo-audit.json" || status=1
-        else
-          "$CARGO_AUDIT_BIN" audit --file native/parano1d_nif/Cargo.lock --json > "$output/cargo-audit.json" || status=1
+          set -- --db "$ADVISORY_DB" --no-fetch
         fi
+        # Both NIFs shipped with the wallet. The standalone diagnostic has a separate lockfile.
+        for crate in native/parano1d_nif verification; do
+          case "$crate" in
+            native/parano1d_nif) report=cargo-audit.json ;;
+            *) report="$crate-audit.json" ;;
+          esac
+          echo "Auditing $crate/Cargo.lock"
+          "$CARGO_AUDIT_BIN" audit --file "$crate/Cargo.lock" "$@" --json > "$output/$report" || status=1
+        done
         mix hex.audit > "$output/hex-audit.txt" 2>&1 || status=1
         exit "$status"
       '; then :; else status=1; fi

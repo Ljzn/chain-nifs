@@ -1,0 +1,28 @@
+[package]
+name = "history-verifier"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "../../vendor/parano1d/noid_node/build.rs"
+
+[features]
+default = ["retired-v2-history"]
+retired-history = []
+retired-v2-history = ["retired-history"]
+
+[dependencies]
+noid_chain = { path = "../../vendor/parano1d/noid_chain" }
+noid_miner = { path = "../../vendor/parano1d/noid_miner" }
+noid_recursive = { path = "../../vendor/parano1d/noid_recursive" }
+noid-ivc-core = { path = "../../vendor/parano1d/noid_ivc_core" }
+tempfile = "3"
+
+[build-dependencies]
+noid_chain = { path = "../../vendor/parano1d/noid_chain" }
+noid_miner = { path = "../../vendor/parano1d/noid_miner" }
+noid_recursive = { path = "../../vendor/parano1d/noid_recursive" }
+noid-ivc-core = { path = "../../vendor/parano1d/noid_ivc_core" }
+sha2 = "0.10"
+serde = {version="1",features=["derive"]}
+serde_json = "1"
+zstd = "0.13"
