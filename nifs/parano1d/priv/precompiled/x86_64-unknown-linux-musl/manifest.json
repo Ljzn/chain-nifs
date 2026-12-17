@@ -3,8 +3,8 @@
   "project": "parano1d_nif",
   "target": "x86_64-unknown-linux-musl",
   "otp_major": 27,
-  "sha256": "f1bf6846f4192a483aba799ba7c4393bb4db9bbd12025d92e1a20cff57d58fda",
-  "source_revision": "63327aabfdd5a6af08486649dd166f7ee0754f07",
+  "sha256": "c196b6d394be470320cebb782af9004b3779d47eb4fa4cb3dc4ec270bd61c00b",
+  "source_revision": "f5a73b736a8ee6688570d0444d197009dfbf9916",
   "build_base": "hexpm/elixir:1.20.0-erlang-27.3.4.11-alpine-3.21.7@sha256:fdc742374710541224a0d520d81fcd8e9a50828dccffe4cbd2638b871f41ab7f",
   "rust_version": "rustc 1.96.0 (ac68faa20 2026-05-25)",
   "rustflags": "-C target-feature=-crt-static",
@@ -12,5 +12,5 @@
     "parano1d": "f47f386c842ab60d65b70351b0a5b2729f1d9179",
     "liboqs": "97f6b86b1b6d109cfd43cf276ae39c2e776aed80"
   },
-  "verifier_sha256": "72749ecd3d0818ac194c5138fdcf68eccad9869e69c3a8dd0508474701f2e200"
+  "verifier_sha256": "61bf574fadd7b59ba10a15dc498a8b30c39d218f287336ab0a10d2eac584ed74"
 }
