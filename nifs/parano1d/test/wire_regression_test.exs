@@ -6,32 +6,32 @@ defmodule Parano1dNif.WireRegressionTest do
   alias Parano1dNif.Native
 
   @moduletag timeout: 600_000
-  @max_unsigned_bytes 2_591
-  @max_raw_bytes 264_735
+  @max_unsigned_bytes 41_351
+  @max_raw_bytes 303_495
   @page_bytes 323
   @seed {64, 2, 8}
 
   setup_all do
     # Generate only one proof for this file; malformed cases fail before proof work.
-    {:ok, maximum: F.proof(64, 2)}
+    {:ok, maximum: F.proof(1_020, 256)}
   end
 
-  test "64 real inputs and two outputs build, authorize and verify at the eight-page limit", %{
+  test "1,020 inputs and 256 outputs build, authorize and verify at the 128-page limit", %{
     maximum: f
   } do
     assert API.max_raw_bytes() == @max_raw_bytes
     assert byte_size(f.unsigned.raw_transaction) == @max_unsigned_bytes
-    assert <<0xA3, 8::little-16, _::binary>> = f.unsigned.raw_transaction
-    assert f.unsigned.page_count == 8
+    assert <<0xA3, 128::little-16, _::binary>> = f.unsigned.raw_transaction
+    assert f.unsigned.page_count == 128
     assert f.unsigned.authorization_version == 0
     assert f.unsigned.authorization_bytes == 0
 
     for artifact <- [f.unsigned, f.signed] do
       assert artifact.inputs == f.request.inputs
-      assert length(artifact.inputs) == 64
+      assert length(artifact.inputs) == 1_020
       assert artifact.outputs == f.request.outputs
-      assert length(artifact.outputs) == 2
-      assert artifact.page_count == 8
+      assert length(artifact.outputs) == 256
+      assert artifact.page_count == 128
       assert artifact.owner == f.request.owner
       assert artifact.epoch_anchor == f.request.epoch_anchor
       assert artifact.fee == f.request.fee
@@ -51,12 +51,12 @@ defmodule Parano1dNif.WireRegressionTest do
   end
 
   test "zero and over-limit page headers are rejected before decoding a page" do
-    # Deliberately omit pages: the prototype guard must precede upstream decoding.
-    for pages <- [0, 129, 65_535] ++ Enum.to_list(9..128) do
+    # Deliberately omit pages: the page count guard must precede upstream decoding.
+    for pages <- [0, 129, 65_535] do
       raw = <<0xA3, pages::little-16>>
 
       for reason <- assert_rejected(raw) do
-        assert reason == "payment exceeds prototype page limit"
+        assert reason == "payment exceeds page limit"
       end
     end
   end
@@ -65,7 +65,7 @@ defmodule Parano1dNif.WireRegressionTest do
     raw = f.unsigned.raw_transaction
 
     page_edges =
-      for page <- 0..8, delta <- [-1, 0, 1], do: 3 + page * @page_bytes + delta
+      for page <- 0..128, delta <- [-1, 0, 1], do: 3 + page * @page_bytes + delta
 
     cuts =
       ([
@@ -82,7 +82,7 @@ defmodule Parano1dNif.WireRegressionTest do
       |> Enum.filter(&(&1 >= 0 and &1 < byte_size(raw)))
       |> Enum.uniq()
 
-    assert length(cuts) in 60..90
+    assert length(cuts) >= 3 * 128
 
     for cut <- cuts do
       assert_rejected(binary_part(raw, 0, cut))

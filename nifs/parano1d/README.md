@@ -62,16 +62,16 @@ true = verified.txid == unsigned.txid
 
 ## 原型边界
 
-- 只支持 V4、普通支付、1..64 个输入、1..2 个输出、最多 8 页。明确拒绝 coinbase / 合约标记；这不是链的完整容量上限。
+- 只支持 V4、普通支付、1 至 1,020 个输入、1 至 256 个输出、最多 128 页。数量上限取自固定版本的 `noid_tx::MAX_PAGED_SPEND_*`。每页最多 8 个输入、2 个输出。仍拒绝 coinbase 和合约标记。
 - 输入必须属于同一 owner。调用方负责获取实际输入、creation_id、空输出槽位、当前 anchor 与费用，并核对审批过的收款人、金额及找零。
 - 使用官方 `TxPage` / `PagedSpendIntent` codec、canonical validation、Poseidon2b txid 和完整授权证明验证器。证明生成后先完整自验才返回。
-- 输入输出金额、重复/重叠槽位、空 dummy、页边界等由官方 canonical validator 验证。地址要求规范小写 Bech32m。即使绕过 Elixir wrapper 直接调用 Native，Rust 也先检查借用的二进制长度和最多 65 个列表单元，再进行有界分配。
+- 输入输出金额、重复/重叠槽位、空 dummy、页边界等由官方 canonical validator 验证。地址要求规范小写 Bech32m。即使绕过 Elixir wrapper 直接调用 Native，Rust 也先检查借用的二进制长度和输入和输出各自的列表长度上限，再进行有界分配。
 - `verify_transaction` 只验证交易格式、公有算术与所有权授权。它不证明输入尚未花费、输出槽位仍空、anchor 新鲜、节点费用足够、链身份正确或会被节点接纳。
 - 当前 V4 校验没有接受 V3 降级选项；后续接节点应根据可信候选高度规则选择支持版本，而不是相信远端参数。
 
 ## 验证和测量
 
-真实 NIF 回归覆盖 1 / 2 / 9 / 64 个输入（最多八页、两输出）生成和完整验证、收款人/输入/金额/费用/anchor/owner 被修改时拒绝旧证明、证明破损/截断/尾部数据、随机化证明保持 txid、精确 little-endian wire 布局、直接 Native 大输入限制、并发拒绝及普通 scheduler 的消息响应。
+真实 NIF 回归覆盖 1 / 2 / 9 / 1,020 个输入（最多 128 页、256 个输出）生成和完整验证、收款人/输入/金额/费用/anchor/owner 被修改时拒绝旧证明、证明破损/截断/尾部数据、随机化证明保持 txid、精确 little-endian wire 布局、直接 Native 大输入限制、并发拒绝及普通 scheduler 的消息响应。
 
 在本目录复现资源测量和卸载测试：
 

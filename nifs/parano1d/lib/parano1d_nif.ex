@@ -3,9 +3,9 @@ defmodule Parano1dNif do
   Standalone prototype transaction harness. Only authorization version 4 is supported.
 
   Requests use atom keys and contain an owner address, a 32-byte epoch anchor,
-  a u64 fee, 1..64 inputs and 1..2 outputs. Input fields are slot_index (u32),
+  a u64 fee, 1..1,020 inputs and 1..256 outputs. Input fields are slot_index (u32),
   amount (u64), and creation_id (u64); output fields are slot_index (u32),
-  amount (u64), and owner (address). At most eight proof pages are supported.
+  amount (u64), and owner (address). At most 128 transaction pages are supported.
 
   Native proof and verification calls share a single native admission gate;
   competing calls return {:error, "busy"}. Callers should retry with their own
@@ -13,9 +13,9 @@ defmodule Parano1dNif do
   """
   alias Parano1dNif.Native
 
-  @max_inputs 64
-  @max_outputs 2
-  @max_pages div(@max_inputs, 8)
+  @max_inputs 1_020
+  @max_outputs 256
+  @max_pages 128
   @page_bytes 323
   @max_address_bytes 100
   @max_unsigned_bytes 7 + @max_pages * @page_bytes
@@ -88,12 +88,13 @@ defmodule Parano1dNif do
        when is_binary(value) and byte_size(value) > 0 and byte_size(value) <= @max_raw_bytes,
        do: :ok
 
-  defp raw(_), do: {:error, "transaction must be a nonempty binary of at most 264735 bytes"}
+  defp raw(_),
+    do: {:error, "transaction must be a nonempty binary of at most #{@max_raw_bytes} bytes"}
 
   defp unsigned_raw(value) when is_binary(value) and byte_size(value) <= @max_unsigned_bytes,
     do: raw(value)
 
-  defp unsigned_raw(_), do: {:error, "unsigned transaction exceeds 2591 bytes"}
+  defp unsigned_raw(_), do: {:error, "unsigned transaction exceeds #{@max_unsigned_bytes} bytes"}
 
   defp address(value)
        when is_binary(value) and byte_size(value) >= 3 and byte_size(value) <= @max_address_bytes,
@@ -125,7 +126,7 @@ defmodule Parano1dNif do
     with :ok <- validator.(value), do: entries_nonempty(rest, remaining - 1, validator)
   end
 
-  defp entries_nonempty(_, _, _), do: {:error, "invalid list or prototype item limit exceeded"}
+  defp entries_nonempty(_, _, _), do: {:error, "invalid list or payment item limit exceeded"}
 
   defp input(%{slot_index: slot, amount: amount, creation_id: creation}) do
     with :ok <- uint(slot, @max_u32),

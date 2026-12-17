@@ -20,15 +20,15 @@ defmodule Parano1dNif.ValidationTest do
     assert {:error, _} = API.build_transaction(nil)
   end
 
-  test "prototype list and integer bounds are enforced" do
+  test "payment list and integer bounds are enforced" do
     request = F.request(1)
 
     bad_requests = [
       %{request | inputs: []},
-      %{request | inputs: List.duplicate(hd(request.inputs), 65)},
+      %{request | inputs: List.duplicate(hd(request.inputs), 1_021)},
       %{request | inputs: [hd(request.inputs) | :improper]},
       %{request | outputs: []},
-      %{request | outputs: List.duplicate(hd(request.outputs), 3)},
+      %{request | outputs: List.duplicate(hd(request.outputs), 257)},
       %{request | epoch_anchor: <<0>>},
       %{request | owner: :binary.copy(<<1>>, 129)},
       %{request | fee: -1},
@@ -42,8 +42,8 @@ defmodule Parano1dNif.ValidationTest do
     ]
 
     for invalid <- bad_requests, do: assert({:error, _} = API.build_transaction(invalid))
-    assert {:ok, maximum} = API.build_transaction(F.request(64, 2))
-    assert maximum.page_count == 8
+    assert {:ok, maximum} = API.build_transaction(F.request(1_020, 256))
+    assert maximum.page_count == 128
   end
 
   test "ordinary payment boundary rejects contract flags, duplicate slots and noncanonical addresses" do

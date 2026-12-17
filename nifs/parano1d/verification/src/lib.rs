@@ -37,7 +37,7 @@ fn snapshot(header: Binary, records: Binary) -> Result<String, String> {
     if state::root(h.log_slots, &descriptors).map_err(|e| e.to_string())? != h.state_root {
         return Err("root mismatch".into());
     }
-    let fees: Vec<_> = (1..=64)
+    let fees: Vec<_> = (1..=noid_chain::consensus::BLOCK_MAX_LIVE_INPUTS as u64)
         .map(|n| {
             noid_chain::consensus::fees::fee_breakdown(n, 2, h.active_slot_count, h.log_slots)
                 .required_total
@@ -54,7 +54,11 @@ fn segment(
     data: Binary,
     slots: Binary,
 ) -> Result<String, String> {
-    if len > 8_388_608 || data.len() > 8_388_608 || slots.len() > 256 || slots.len() % 4 != 0 {
+    if len > 8_388_608
+        || data.len() > 8_388_608
+        || slots.len() > noid_chain::consensus::BLOCK_MAX_LIVE_INPUTS * 4
+        || slots.len() % 4 != 0
+    {
         return Err("segment size".into());
     }
     let mut decoder = zstd::bulk::Decompressor::new().map_err(|e| e.to_string())?;

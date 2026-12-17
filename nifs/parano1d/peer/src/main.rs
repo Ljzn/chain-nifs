@@ -259,7 +259,7 @@ async fn main() -> Result<()> {
                             result["pinned"]=json!(true);
                             result["slots"]=json!(parano1d_peer::state::empty_slots(h.log_slots,&descriptors)?);
                             result["timestamp"]=json!(h.timestamp);
-                            let fees:Vec<_>=(1..=64).map(|n| noid_chain::consensus::fees::fee_breakdown(n,2,h.active_slot_count,h.log_slots).required_total).collect();
+                            let fees:Vec<_>=(1..=noid_chain::consensus::BLOCK_MAX_LIVE_INPUTS as u64).map(|n| noid_chain::consensus::fees::fee_breakdown(n,2,h.active_slot_count,h.log_slots).required_total).collect();
                             result["fees"]=json!(fees);
                             let start=height-height%144;
                             let count=(height-start+1) as u16;

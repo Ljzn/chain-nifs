@@ -43,8 +43,8 @@ defmodule Parano1dNif.SchedulerTest do
     refute API.proof_busy?()
     assert API.proof_status() == "idle"
 
-    assert {:error, "payment exceeds prototype page limit"} =
-             API.verify_transaction(<<0xA3, 128, 0>>)
+    assert {:error, "payment exceeds page limit"} =
+             API.verify_transaction(<<0xA3, 129, 0>>)
 
     assert {:ok, _} = API.verify_transaction(signed.raw_transaction)
   end

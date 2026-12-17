@@ -28,7 +28,7 @@ fn bounded_list<T>(
     let mut items = Vec::new();
     while !tail.is_empty_list() {
         if items.len() >= max {
-            return Err("payment record count exceeds prototype limit".into());
+            return Err("payment record count exceeds payment limit".into());
         }
         let (head, next) = tail
             .list_get_cell()

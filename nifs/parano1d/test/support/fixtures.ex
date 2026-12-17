@@ -9,16 +9,15 @@ defmodule Parano1dNif.Fixtures do
     {:ok, owner} = API.derive_address(secret())
     total = count * 100
 
-    outputs =
-      case output_count do
-        1 ->
-          [%{slot_index: 100, amount: total - 1, owner: owner}]
+    first_slot = max(100, count + 1)
 
-        2 ->
-          [
-            %{slot_index: 100, amount: total - 2, owner: owner},
-            %{slot_index: 101, amount: 1, owner: owner}
-          ]
+    outputs =
+      for i <- 0..(output_count - 1) do
+        %{
+          slot_index: first_slot + i,
+          amount: if(i == 0, do: total - output_count, else: 1),
+          owner: owner
+        }
       end
 
     %{

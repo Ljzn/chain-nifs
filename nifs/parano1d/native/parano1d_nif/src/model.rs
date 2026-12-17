@@ -5,12 +5,13 @@ use noid_tx::{
 };
 use rustler::{Binary, Env, NifMap, OwnedBinary};
 
-pub const MAX_INPUTS: usize = 64;
-pub const MAX_OUTPUTS: usize = 2;
-pub const MAX_PAGES: usize = MAX_INPUTS / TX_INPUTS;
+pub const MAX_INPUTS: usize = noid_tx::MAX_PAGED_SPEND_INPUTS;
+pub const MAX_OUTPUTS: usize = noid_tx::MAX_PAGED_SPEND_OUTPUTS;
+pub const MAX_PAGES: usize = noid_tx::MAX_PAGED_SPEND_PAGES;
 pub const MAX_ADDRESS_BYTES: usize = 100;
-pub const PAGE_BYTES: usize = 323;
-pub const MAX_UNSIGNED_BYTES: usize = 7 + MAX_PAGES * PAGE_BYTES;
+pub const PAGE_BYTES: usize = noid_tx::TX_BODY_WIRE_SIZE;
+pub const MAX_UNSIGNED_BYTES: usize =
+    noid_tx::PAGED_SPEND_INTENT_FIXED_OVERHEAD + MAX_PAGES * PAGE_BYTES;
 
 #[derive(NifMap)]
 pub struct Limits {
@@ -34,7 +35,7 @@ pub fn limits() -> Limits {
         max_raw_bytes: MAX_RAW_BYTES,
     }
 }
-pub const MAX_RAW_BYTES: usize = MAX_UNSIGNED_BYTES + 256 * 1024;
+pub const MAX_RAW_BYTES: usize = noid_tx::MAX_PAGED_SPEND_INTENT_BYTES;
 
 #[derive(NifMap, Clone)]
 pub struct Input {
@@ -87,7 +88,7 @@ pub fn build(request: Request<'_>) -> Result<PagedSpendIntent, String> {
     if !(1..=MAX_INPUTS).contains(&request.inputs.len())
         || !(1..=MAX_OUTPUTS).contains(&request.outputs.len())
     {
-        return Err("prototype requires 1..64 inputs and 1..2 outputs".into());
+        return Err("invalid payment input or output count".into());
     }
     let epoch_anchor: [u8; 32] = request
         .epoch_anchor
@@ -165,7 +166,7 @@ pub fn check_payment(intent: &PagedSpendIntent) -> Result<(), String> {
         || !(1..=MAX_INPUTS).contains(&(facts.live_inputs as usize))
         || !(1..=MAX_OUTPUTS).contains(&(facts.live_outputs as usize))
     {
-        return Err("payment exceeds prototype limits".into());
+        return Err("payment exceeds paged spend limits".into());
     }
     if intent
         .pages
@@ -184,7 +185,7 @@ pub fn decode(raw: &[u8], unsigned: bool) -> Result<PagedSpendIntent, String> {
         MAX_RAW_BYTES
     };
     if raw.len() > limit {
-        return Err("transaction exceeds prototype size limit".into());
+        return Err("transaction exceeds size limit".into());
     }
     // Reject page counts before upstream allocates or parses any pages.
     if raw.len() < 3 || raw[0] != 0xA3 {
@@ -192,7 +193,7 @@ pub fn decode(raw: &[u8], unsigned: bool) -> Result<PagedSpendIntent, String> {
     }
     let pages = u16::from_le_bytes([raw[1], raw[2]]) as usize;
     if !(1..=MAX_PAGES).contains(&pages) {
-        return Err("payment exceeds prototype page limit".into());
+        return Err("payment exceeds page limit".into());
     }
     let intent = PagedSpendIntent::from_bytes(raw).map_err(|_| "invalid transaction encoding")?;
     check_payment(&intent)?;
