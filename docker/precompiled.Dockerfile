@@ -8,9 +8,10 @@ ARG SOURCE_REVISION=unknown
 ARG PARANO1D_REVISION
 ARG LIBOQS_REVISION
 ENV MIX_ENV=prod     CHAIN_NIFS_MODE=source     RUSTUP_HOME=/opt/rustup     CARGO_HOME=/opt/cargo     PATH=/opt/cargo/bin:${PATH}     RUSTFLAGS="-C target-feature=-crt-static"     ERL_FLAGS="+S 2:2"
-RUN apk add --no-cache build-base cmake linux-headers pkgconf       curl ca-certificates git python3     && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup.sh     && sh /tmp/rustup.sh -y --profile minimal --default-toolchain none     && rustup toolchain install 1.96.0 --profile minimal --no-self-update     && rustup default 1.96.0     && mix local.hex --force     && mix local.rebar --force
+RUN apk add --no-cache build-base clang-dev llvm-dev cmake linux-headers pkgconf       curl ca-certificates git python3     && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup.sh     && sh /tmp/rustup.sh -y --profile minimal --default-toolchain none     && rustup toolchain install 1.96.0 --profile minimal --no-self-update     && rustup default 1.96.0     && mix local.hex --force     && mix local.rebar --force
 WORKDIR /src
 COPY . .
+RUN sh nifs/parano1d/verification/build.sh
 # No wrapper: source compilation does not require Git metadata or oracle tools.
 RUN set -eu; for project in parano1d tensorcash blocknet; do       (cd nifs/"$project" && mix deps.get --only prod --check-locked && mix compile);     done
 RUN <<'SHELL'
@@ -39,6 +40,10 @@ for project in ("parano1d", "tensorcash", "blocknet"):
         "upstream_pins": {"parano1d": os.environ["PARANO1D_REVISION"],
                           "liboqs": os.environ["LIBOQS_REVISION"]},
     }
+    if project == "parano1d":
+        verifier = source.with_name("libparano1d_verify.so")
+        shutil.copyfile(verifier, destination / verifier.name)
+        manifest["verifier_sha256"] = hashlib.sha256(verifier.read_bytes()).hexdigest()
     (destination / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 PY
 SHELL
