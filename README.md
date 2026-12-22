@@ -1,5 +1,7 @@
 # Chain NIFs
 
+预编译 NIF 的 `@on_load` 和 `load_data_fun` 可能早于 OTP 加载 `:crypto`。编译时可用 `:crypto.hash/2`，加载时用 `/usr/bin/sha256sum -- <path>` 并在命令失败、摘要格式异常或不匹配时拒绝加载。新增预编译模块时将项目加入 CI 的 embedded 矩阵，在仓库根目录运行 `sh bin/check-embedded <项目名>` 验证 Alpine 冷启动。
+
 [Ljzn/chain-nifs](https://github.com/Ljzn/chain-nifs) 是公开的独立仓库，默认分支为 `develop`，维护三种 NIF 原型、源码构建入口、Alpine 预编译产物与互操作验证材料。
 
 Parano1d、TensorCash、Blocknet 的独立 Elixir/Rustler 原型合集。三个项目保留完整 Git 历史、各自工具链、lockfile、原生构建和官方互操作验证。它们不是 Mix umbrella，也没有合并 Cargo workspace 或依赖锁。

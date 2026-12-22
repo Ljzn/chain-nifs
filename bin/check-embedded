@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+project=${1:?NIF project required}
+docker run --rm -v "$PWD/nifs/$project:/src:ro" -w /app -e MIX_ENV=prod -e CHAIN_NIFS_MODE=precompiled -e ERL_CRASH_DUMP=/dev/null hexpm/elixir:1.20.0-erlang-27.3.4.11-alpine-3.21.7 sh -ec '
+  cp -r /src/mix.exs /src/mix.lock /src/lib /src/priv .
+  mix local.hex --force
+  mix deps.get --check-locked
+  mix release
+  set -- _build/prod/rel/*/bin/*_nif
+  "$1" start >boot.log 2>&1 &
+  pid=$!
+  for i in $(seq 1 30); do
+    kill -0 "$pid" 2>/dev/null || break
+    if "$1" rpc "true = :code.get_mode() == :embedded" >/dev/null 2>&1; then exit 0; fi
+    sleep 1
+  done
+  cut -c1-200 boot.log | head -n 20
+  exit 1
+'
